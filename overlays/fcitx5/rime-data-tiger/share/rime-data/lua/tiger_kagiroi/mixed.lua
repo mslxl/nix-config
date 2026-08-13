@@ -185,7 +185,7 @@ local function japanese_candidates(input, parsed, segment, env)
   return result
 end
 
-local function score(input, tiger, japanese, hiragana, mode, env)
+local function score(input, tiger, japanese, hiragana, japanese_complete, mode, env)
   if mode == "tiger" then
     return 1000, -1000
   elseif mode == "japanese" then
@@ -206,9 +206,18 @@ local function score(input, tiger, japanese, hiragana, mode, env)
     tiger_score = tiger_score + 10
     japanese_score = japanese_score - 2
   elseif length == 4 then
-    tiger_score = tiger_score + 1
-    if #japanese >= 2 and japanese[1].text ~= hiragana then
-      japanese_score = japanese_score + 3
+    -- A complete four-code Tiger character must not be buried by candidates
+    -- generated only from an incomplete romaji prefix (for example ennw → 框,
+    -- where the trailing w is still pending in Japanese). Complete Japanese
+    -- readings keep Kagiroi's normal priority and can still win heuristically.
+    if #tiger > 0 and not japanese_complete then
+      tiger_score = tiger_score + 10
+      japanese_score = japanese_score - 4
+    else
+      tiger_score = tiger_score + 1
+      if #japanese >= 2 and japanese[1].text ~= hiragana then
+        japanese_score = japanese_score + 3
+      end
     end
   else
     tiger_score = tiger_score - 8
@@ -239,7 +248,7 @@ local function analyze(input, segment, env)
   local japanese = japanese_candidates(input, parsed, segment, env)
   local mode = env.engine.context:get_property("tiger_kagiroi_force")
   local tiger_score, japanese_score = score(
-    input, tiger, japanese, hiragana, mode, env)
+    input, tiger, japanese, hiragana, parsed and parsed.complete, mode, env)
   return tiger, japanese, hiragana, tiger_score, japanese_score
 end
 
