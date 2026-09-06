@@ -50,14 +50,14 @@
             complete.rustfmt
           ])
         ])
-        ++ (pkgs.lib.optional pkgs.stdenv.isLinux (with pkgs; [
+        ++ (pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
           gtk3
           webkitgtk
           dbus
           libayatana-appindicator.dev
           alsa-lib.dev
         ]))
-        ++ (pkgs.lib.optional pkgs.stdenv.isDarwin (with pkgs; [
+        ++ (pkgs.lib.optional pkgs.stdenv.hostPlatform.isDarwin (with pkgs; [
           libiconv
         ]));
 

@@ -22,7 +22,7 @@
         owner = myvars.username;
       };
     }
-    // lib.optionalAttrs pkgs.stdenv.isLinux {
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       "samba-kamoi" = {
         file = "${secrets}/samba-kamoi.age";
         mode = "0500";

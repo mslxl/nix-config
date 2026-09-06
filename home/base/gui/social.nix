@@ -3,7 +3,7 @@
   pkgs,
   ...
 }: {
-  xdg.mimeApps.defaultApplications = lib.mkIf (!pkgs.stdenv.isDarwin) {
+  xdg.mimeApps.defaultApplications = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
     "x-scheme-handler/tg" = ["org.telegram.desktop.desktop"];
     "x-scheme-handler/discord" = ["discord.desktop"];
   };

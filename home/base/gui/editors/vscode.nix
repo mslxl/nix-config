@@ -3,7 +3,7 @@
   # extensions, keybindings, or profiles.
   home.packages = [
     (
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then pkgs.vscode
       else pkgs.vscode.fhs
     )

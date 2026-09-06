@@ -4,7 +4,7 @@
   ...
 }: let
   ghosttyPackage =
-    if pkgs.stdenv.isDarwin
+    if pkgs.stdenv.hostPlatform.isDarwin
     then pkgs.ghostty-bin
     else pkgs.ghostty;
 
@@ -70,13 +70,13 @@ in {
     enableZshIntegration = true;
     enableBashIntegration = true;
     installBatSyntax = true;
-    installVimSyntax = !pkgs.stdenv.isDarwin;
+    installVimSyntax = !pkgs.stdenv.hostPlatform.isDarwin;
     settings =
       commonSettings
-      // lib.optionalAttrs (!pkgs.stdenv.isDarwin) {
+      // lib.optionalAttrs (!pkgs.stdenv.hostPlatform.isDarwin) {
         font-size = 12;
       }
-      // lib.optionalAttrs pkgs.stdenv.isDarwin {
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
         background-blur-radius = 40;
         macos-titlebar-style = "tabs";
         macos-option-as-alt = true;

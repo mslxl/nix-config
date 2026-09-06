@@ -37,7 +37,7 @@ in {
          ${pkgs.fastfetch}/bin/fastfetch
       }
       ${
-        pkgs.lib.optionalString pkgs.stdenv.isDarwin ''
+        pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
           # Useful support for interacting with Terminal.app or other terminal programs
           [ -r "/etc/zshrc_$TERM_PROGRAM" ] && . "/etc/zshrc_$TERM_PROGRAM"
         ''

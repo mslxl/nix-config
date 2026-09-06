@@ -45,7 +45,7 @@
         nerd-fonts.jetbrains-mono
         nerd-fonts.iosevka
       ]
-      ++ lib.optionals (!pkgs.stdenv.isDarwin) [
+      ++ lib.optionals (!pkgs.stdenv.hostPlatform.isDarwin) [
         # The non-Nerd package currently trips a transitive build failure on Darwin.
         jetbrains-mono
       ];
