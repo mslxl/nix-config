@@ -148,6 +148,7 @@ in {
     brews = [
       # `brew install`
       # "tw93/tap/mole"
+      "can1357/tap/omp"
 
       "telnet"
       "curl" # no not install curl via nixpkgs, it's not working well on macOS!
@@ -201,7 +202,6 @@ in {
       # IM & audio & remote desktop & meeting
       # "ayugram"
       # "awesun"
-      "paseo"
       "telegram"
       "rustdesk"
       # "whatsapp"
@@ -223,6 +223,7 @@ in {
       # "clash-verge-rev" # the same as mihomo-party
 
       # Development
+      "orbstack"
       "mitmproxy" # HTTP/HTTPS traffic inspector
       # "insomnia" # REST client
       # "wireshark-app" # network analyzer
