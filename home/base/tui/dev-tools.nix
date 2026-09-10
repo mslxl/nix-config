@@ -33,12 +33,13 @@
     # misc
     devbox
     bfg-repo-cleaner # remove large files from git history
+    hurl
     k6 # load testing tool
     protobuf # protocol buffer compiler
     kubectl
 
     rtk
-    pi-coding-agent # coding agent for pi
+    # pi-coding-agent # coding agent for pi
     opencode
     herdr
 
