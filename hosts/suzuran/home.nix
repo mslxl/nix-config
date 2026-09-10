@@ -134,9 +134,8 @@
   };
   home.packages = with pkgs-stable.jetbrains;
     [
-      # pycharm-professional
-      idea-ultimate
-      pycharm-professional
+      idea
+      pycharm
       goland
       rider
       datagrip
