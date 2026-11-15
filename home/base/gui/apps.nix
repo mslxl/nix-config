@@ -5,6 +5,6 @@
 }: {
   home.packages = with pkgs; [
     pkgs-stable.bitwarden-desktop
-    zotero
+    zed-editor
   ];
 }

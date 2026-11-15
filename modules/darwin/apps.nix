@@ -123,7 +123,7 @@ in {
     masApps = {
       Xcode = 497799835; # 11 GiB, a giant man
       # TickTick = 966085870;
-      Readest = 6738622779;
+      # Readest = 6738622779;
       Qianji = 1473785373;
       TencentMeeting = 1484048379;
       WeChat = 836500024;
@@ -156,7 +156,7 @@ in {
       # For the system Java wrappers to find this JDK, symlink it with
       # sudo ln -sfn /opt/homebrew/opt/openjdk/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk.jdk
       "openjdk" # java runtime
-      "gradle" # build tool for java/kotlin
+      # "gradle" # build tool for java/kotlin
 
       # Usage:
       #  https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS#run-the-tailscaled-daemon
@@ -183,7 +183,8 @@ in {
     casks = [
       "anki"
       "calibre"
-      "netnewswire"
+      "zotero"
+      # "netnewswire"
       "squirrel-app" # input method for Chinese, rime-squirrel
       "obs"
       "synology-drive" # Desktop sync client; MAS only provides the mobile Synology Drive app.
@@ -191,19 +192,18 @@ in {
 
       # code editor
       # "jetbrains-toolbox"
-      # "zed"
       # "cursor" # cursor ai editor
 
-      "tailscale-app" # tailscale macos app (with gui)
+      # "tailscale-app" # tailscale macos app (with gui)
       # "netbirdio/tap/netbird-ui" # netbird gui app
-      "thaw"
+      # "thaw" # useless with macos 27
       "stats"
 
       # IM & audio & remote desktop & meeting
       # "ayugram"
       # "awesun"
       "telegram"
-      "rustdesk"
+      # "rustdesk"
       # "whatsapp"
       # "zoom" # meeting
 
@@ -217,7 +217,7 @@ in {
 
       # "reaper"  # audio editor
       # "sonic-pi" # music programming
-      "tencent-lemon" # macOS cleaner
+      # "tencent-lemon" # macOS cleaner
       # "neteasemusic" # music
       # "blender@lts" # 3D creation suite
       # "clash-verge-rev" # the same as mihomo-party
@@ -230,13 +230,11 @@ in {
       # "chatwise"
       # "cherry-studio"
       "codex" # TUI; keep this on Homebrew for faster updates on macOS.
-      "codex-app" # GUI app; the nix package `codex` is terminal-only.
-      "claude" # GUI app
+      # "codex-app" # GUI app; the nix package `codex` is terminal-only.
+      # "claude" # GUI app
       "claude-code"
       "vivaldi"
-      "craft-agents"
-
-      "farion1231/ccswitch/cc-switch" # A cross-platform desktop All-in-One assistant tool for Claude Code, Codex & Gemini CLI.
+      # "craft-agents"
       # "jdk-mission-control" # Java Mission Control
       # "google-cloud-sdk" # Google Cloud SDK
       # "miniforge" # Miniconda's community-driven distribution

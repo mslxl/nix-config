@@ -7,7 +7,7 @@
   };
 
   home.packages = with pkgs; [
-    drawio
+    # drawio
     # iina
     keka
     # orbstack
