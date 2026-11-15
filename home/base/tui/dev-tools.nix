@@ -22,9 +22,9 @@
     tokei # count lines of code, alternative to cloc
 
     # db related
-    mycli
-    pgcli
-    mongosh
+    # mycli
+    # pgcli
+    # mongosh
     sqlite
 
     # ai related
@@ -32,7 +32,7 @@
 
     # misc
     devbox
-    bfg-repo-cleaner # remove large files from git history
+    # bfg-repo-cleaner # remove large files from git history
     hurl
     k6 # load testing tool
     protobuf # protocol buffer compiler
@@ -40,11 +40,11 @@
 
     rtk
     # pi-coding-agent # coding agent for pi
-    opencode
+    # opencode
     herdr
 
     # solve coding extercises - learn by doing
-    exercism
+    # exercism
 
     # Automatically trims your branches whose tracking remote refs are merged or gone
     # It's really useful when you work on a project for a long time.
