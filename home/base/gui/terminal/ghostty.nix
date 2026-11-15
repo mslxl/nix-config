@@ -64,28 +64,15 @@
 in {
   catppuccin.ghostty.enable = false;
 
-  programs.ghostty = {
+  programs.ghostty = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
     enable = true;
     package = ghosttyPackage;
     enableZshIntegration = true;
     enableBashIntegration = true;
     installBatSyntax = true;
-    installVimSyntax = !pkgs.stdenv.hostPlatform.isDarwin;
-    settings =
-      commonSettings
-      // lib.optionalAttrs (!pkgs.stdenv.hostPlatform.isDarwin) {
-        font-size = 12;
-      }
-      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-        background-blur-radius = 40;
-        macos-titlebar-style = "tabs";
-        macos-option-as-alt = true;
-        command = "${pkgs.zsh}/bin/zsh --login -c 'exec nu --login --interactive'";
-        keybind =
-          commonSettings.keybind
-          ++ [
-            "global:super+grave_accent=toggle_quick_terminal"
-          ];
-      };
+    installVimSyntax = true;
+    settings = commonSettings // {
+      font-size = 12;
+    };
   };
 }
