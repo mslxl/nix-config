@@ -123,7 +123,7 @@ in {
     masApps = {
       Xcode = 497799835; # 11 GiB, a giant man
       # TickTick = 966085870;
-      # Readest = 6738622779;
+      Readest = 6738622779;
       Qianji = 1473785373;
       TencentMeeting = 1484048379;
       WeChat = 836500024;
@@ -147,9 +147,8 @@ in {
 
     brews = [
       # `brew install`
-      # "tw93/tap/mole"
-      "can1357/tap/omp"
-
+      # "can1357/tap/omp"
+      "mole"
       "telnet"
       "curl" # no not install curl via nixpkgs, it's not working well on macOS!
 
@@ -189,6 +188,8 @@ in {
       "obs"
       "synology-drive" # Desktop sync client; MAS only provides the mobile Synology Drive app.
       "google-chrome"
+      "folo"
+      "mslxl/tap/natcatty"
 
       # code editor
       # "jetbrains-toolbox"
@@ -229,10 +230,10 @@ in {
       # "wireshark-app" # network analyzer
       # "chatwise"
       # "cherry-studio"
-      "codex" # TUI; keep this on Homebrew for faster updates on macOS.
+      # "codex" # TUI; keep this on Homebrew for faster updates on macOS.
       # "codex-app" # GUI app; the nix package `codex` is terminal-only.
       # "claude" # GUI app
-      "claude-code"
+      # "claude-code"
       "vivaldi"
       # "craft-agents"
       # "jdk-mission-control" # Java Mission Control

@@ -10,6 +10,7 @@
     # drawio
     # iina
     keka
+    nodejs
     # orbstack
   ];
 }
