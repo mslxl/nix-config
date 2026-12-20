@@ -30,6 +30,14 @@
     lfs.enable = true;
     signing.format = "openpgp";
     settings = {
+      credential = {
+        "https://github.com" = {
+          helper = ["" "!${lib.getExe pkgs.gh} auth git-credential"];
+        };
+        "https://gist.github.com" = {
+          helper = ["" "!${lib.getExe pkgs.gh} auth git-credential"];
+        };
+      };
       user = {
         name = myvars.username;
         email = myvars.useremail;
