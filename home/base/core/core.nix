@@ -13,7 +13,7 @@
       duf
       gnupg
       gnumake
-      just
+      go-task
       yt-dlp
 
       nix-tree

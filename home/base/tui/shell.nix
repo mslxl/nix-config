@@ -21,7 +21,6 @@ in {
       use custom-completions/curl/curl-completions.nu *
       use custom-completions/git/git-completions.nu *
       use custom-completions/glow/glow-completions.nu *
-      use custom-completions/just/just-completions.nu *
       use custom-completions/make/make-completions.nu *
       use custom-completions/man/man-completions.nu *
       use custom-completions/nix/nix-completions.nu *

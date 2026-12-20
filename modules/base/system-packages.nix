@@ -13,7 +13,7 @@
     tealdeer # a very fast version of tldr
     fastfetch
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
-    just # justfile
+    go-task # taskfile
     git # used by nix flakes
     git-lfs # used by huggingface models
     devenv
