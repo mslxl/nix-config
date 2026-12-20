@@ -71,8 +71,10 @@ in {
     enableBashIntegration = true;
     installBatSyntax = true;
     installVimSyntax = true;
-    settings = commonSettings // {
-      font-size = 12;
-    };
+    settings =
+      commonSettings
+      // {
+        font-size = 12;
+      };
   };
 }
