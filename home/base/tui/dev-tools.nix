@@ -37,8 +37,8 @@
     k6 # load testing tool
     protobuf # protocol buffer compiler
     kubectl
+    kubectx
 
-    rtk
     # pi-coding-agent # coding agent for pi
     # opencode
     herdr
