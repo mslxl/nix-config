@@ -1,0 +1,97 @@
+version: '3'
+
+vars:
+  HOSTNAME:
+    sh: cat /etc/hostname
+  FLAKE_CFG: '.#{{.HOSTNAME}}'
+
+tasks:
+  default:
+    desc: List available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build and switch the macOS configuration
+    platforms: [darwin]
+    deps: [_nosudo]
+    cmds:
+      - nix build '.#darwinConfigurations.{{.HOSTNAME}}.system' --extra-experimental-features 'nix-command flakes'
+      - sudo -E ./result/sw/bin/darwin-rebuild switch --flake {{.FLAKE_CFG}}
+
+  build-nom:
+    desc: Build and switch with nix-output-monitor
+    deps: [_nosudo]
+    cmds:
+      - task: clean
+        platforms: [linux]
+      - cmd: |
+          nix-shell -p nix-output-monitor --run 'set -o pipefail; sudo nixos-rebuild switch --flake {{.FLAKE_CFG}} --log-format internal-json -v |& nom --json'
+        platforms: [linux]
+      - cmd: |
+          nix-shell -p nix-output-monitor --run 'set -o pipefail; nix build ".#darwinConfigurations.{{.HOSTNAME}}.system" --extra-experimental-features "nix-command flakes" --no-warn-dirty --log-format internal-json -v |& nom --json'
+        platforms: [darwin]
+      - cmd: sudo -E ./result/sw/bin/darwin-rebuild switch --flake {{.FLAKE_CFG}}
+        platforms: [darwin]
+
+  fmt:
+    desc: Format the repository
+    cmds:
+      - nix fmt . --extra-experimental-features 'nix-command flakes'
+
+  build-and-poweroff:
+    desc: Build with nix-output-monitor and power off
+    platforms: [linux]
+    deps: [build-nom]
+    cmds:
+      - poweroff
+
+  trace-build:
+    desc: Build with evaluation traces
+    cmds:
+      - cmd: sudo nixos-rebuild switch --flake {{.FLAKE_CFG}} --show-trace --option eval-cache false
+        platforms: [linux]
+      - cmd: sudo darwin-rebuild switch --flake {{.FLAKE_CFG}} --show-trace --option eval-cache false
+        platforms: [darwin]
+
+  _nosudo:
+    internal: true
+    preconditions:
+      - sh: test "$(id -u)" -ne 0
+        msg: You must not be root to perform this action.
+
+  clean:
+    desc: Remove leftover GTK configuration files
+    platforms: [linux]
+    cmds:
+      - rm -f "$HOME/.gtkrc-2.0.hm.backup" "$HOME/.gtkrc-2.0"
+
+  gc:
+    desc: Garbage collect unused Nix store entries
+    deps: [_nosudo]
+    cmds:
+      - sudo nix-collect-garbage --delete-old
+      - nix-collect-garbage --delete-old
+      - git reflog expire --expire-unreachable=now --all
+      - git gc --prune=now
+
+  update:
+    desc: Update a single flake input (task update input=<name>)
+    requires:
+      vars: [input]
+    cmds:
+      - ssh-add
+      - nix flake update {{.input}}
+
+  update-all:
+    desc: Update all flake inputs
+    cmds:
+      - ssh-add
+      - nix flake update
+
+  log:
+    desc: Show the Linux system profile history
+    platforms: [linux]
+    cmds:
+      - nix profile history --profile /nix/var/nix/profiles/system

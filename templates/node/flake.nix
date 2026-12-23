@@ -18,7 +18,7 @@
         nodejs
         nodejs.pkgs.pnpm
 
-        just
+        go-task
         nushell
       ];
     in {

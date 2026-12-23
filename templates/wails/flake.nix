@@ -28,7 +28,7 @@
           # https://github.com/golangci/golangci-lint
           golangci-lint
 
-          just
+          go-task
           nushell
         ]
         ++ (lib.optional pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
