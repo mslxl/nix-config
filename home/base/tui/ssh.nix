@@ -20,5 +20,11 @@
         TERM = "xterm-256color";
       };
     };
+
+    settings."github.com" = {
+      HostName = "ssh.github.com";
+      Port = 443;
+      User = "git";
+    };
   };
 }
