@@ -1,6 +1,6 @@
 -- tiger_kagiroi/mixed.lua
--- Heuristic Tiger + Kagiroi mixed input.
--- Keep raw romaji in the composition and query both input methods on demand.
+-- Heuristic Tiger + Kagiroi + EasyEnglish mixed input.
+-- Keep raw alphabetic input in the composition and query all three input methods on demand.
 
 local viterbi = require("kagiroi/kagiroi_viterbi")
 local romaji = require("tiger_kagiroi/romaji")
@@ -8,24 +8,6 @@ local romaji = require("tiger_kagiroi/romaji")
 local M = {}
 local kAccepted = 1
 local kNoop = 2
-
-local function collect(translation, limit, require_full, input_end)
-  local result = {}
-  if not translation then
-    return result
-  end
-  local next_candidate, iterator = translation:iter()
-  while not limit or #result < limit do
-    local candidate = next_candidate(iterator)
-    if not candidate then
-      break
-    end
-    if not require_full or candidate._end == input_end then
-      result[#result + 1] = candidate
-    end
-  end
-  return result
-end
 
 local function append_unique(result, seen, candidate)
   local key = candidate and (candidate.text .. "\0" .. candidate._end) or ""
@@ -48,12 +30,118 @@ local function tiger_candidates(input, segment, env)
   if #input > 4 then
     return {}
   end
-  return collect(
-    env.tiger_translator:query(input, segment),
-    env.tiger_candidate_count,
-    true,
-    segment._end
-  )
+  local translation = env.tiger_translator:query(input, segment)
+  if not translation then
+    return {}
+  end
+  local result = {}
+  local next_candidate, iterator = translation:iter()
+  while #result < env.tiger_candidate_count do
+    local candidate = next_candidate(iterator)
+    if not candidate then
+      break
+    end
+    if candidate._end == segment._end and candidate.type ~= "sentence" then
+      result[#result + 1] = candidate
+    end
+  end
+  return result
+end
+
+local function empty_english()
+  return {
+    candidates = {},
+    exact_count = 0,
+    best_exact_quality = nil,
+    has_completion = false,
+  }
+end
+
+local function enabled_languages(context)
+  return context:get_option("enable_tiger"),
+    context:get_option("enable_japanese"),
+    context:get_option("enable_english")
+end
+
+local function english_candidates(input, segment, env, mode, english_only)
+  local empty = empty_english()
+  local prefer_english = mode == "english" or english_only
+  if not prefer_english and #input < 2 then
+    return empty
+  end
+
+  local english_segment = Segment(segment.start, segment._end)
+  english_segment.tags = Set({ "abc" })
+  local translation = env.english_translator:query(input, english_segment)
+  if not translation then
+    return empty
+  end
+
+  local limit = env.english_candidate_count
+  local allow_completion = prefer_english or #input >= 3
+  local exact, completions = {}, {}
+  local seen = {}
+  local best_exact_quality = nil
+  local scanned = 0
+  local max_scan = math.max(limit * 4, 16)
+
+  local next_candidate, iterator = translation:iter()
+  while scanned < max_scan do
+    local candidate = next_candidate(iterator)
+    if not candidate then
+      break
+    end
+    scanned = scanned + 1
+    if candidate._end == segment._end and candidate.type ~= "sentence" then
+      if candidate.type == "completion" then
+        if not allow_completion then
+          break
+        end
+        if #exact + #completions >= limit then
+          break
+        end
+        append_unique(completions, seen, candidate)
+      else
+        if not best_exact_quality or candidate.quality > best_exact_quality then
+          best_exact_quality = candidate.quality
+        end
+        if #exact < limit then
+          append_unique(exact, seen, candidate)
+        end
+      end
+    end
+  end
+
+  local result = {}
+  for _, candidate in ipairs(exact) do
+    result[#result + 1] = candidate
+  end
+  for _, candidate in ipairs(completions) do
+    if #result >= limit then
+      break
+    end
+    result[#result + 1] = candidate
+  end
+
+  return {
+    candidates = result,
+    exact_count = #exact,
+    best_exact_quality = best_exact_quality,
+    has_completion = #completions > 0,
+  }
+end
+
+local function has_english_continuation(prefix, env)
+  local segment = Segment(0, #prefix)
+  segment.tags = Set({ "abc" })
+  local translation = env.english_translator:query(prefix, segment)
+  if not translation then
+    return false
+  end
+  local next_candidate, iterator = translation:iter()
+  local candidate = next_candidate(iterator)
+  return candidate ~= nil and candidate._end == #prefix and
+    candidate.type ~= "sentence"
 end
 
 local function raw_end_for_surface(parsed, surface)
@@ -74,10 +162,11 @@ local function utf8_prefix(text, length)
 end
 
 local function japanese_candidates(input, parsed, segment, env)
-  if not parsed or parsed.hiragana == "" then return {} end
+  if not parsed or parsed.hiragana == "" then return {}, nil end
 
   local hiragana = parsed.hiragana
   local result, seen = {}, {}
+  local best_cost = nil
   local function append_phrase(phrase)
     local raw_end = raw_end_for_surface(parsed, phrase.surface)
     if not raw_end then return end
@@ -117,6 +206,9 @@ local function japanese_candidates(input, parsed, segment, env)
     for _ = 1, env.sentence_size do
       local sentence = sentences()
       if not sentence then break end
+      if not best_cost then
+        best_cost = sentence.cost
+      end
       append_phrase(sentence)
     end
   end
@@ -182,29 +274,59 @@ local function japanese_candidates(input, parsed, segment, env)
   -- Hiragana is normally present in Kagiroi's own stream. Keep an
   -- unconditional fallback for parsable romaji without changing native order.
   append_unique(result, seen, kana_candidate)
-  return result
+  return result, best_cost
 end
 
-local function score(input, tiger, japanese, hiragana, japanese_complete, mode, env)
-  if mode == "tiger" then
-    return 1000, -1000
-  elseif mode == "japanese" then
-    return -1000, 1000
+local function score(input, tiger, japanese, english, hiragana, japanese_complete, japanese_cost, mode, tiger_enabled, japanese_enabled, english_enabled, env)
+  if mode == "tiger" and tiger_enabled then
+    return 1000, -1000, -1000
+  elseif mode == "japanese" and japanese_enabled then
+    return -1000, 1000, -1000
+  elseif mode == "english" and english_enabled then
+    return -1000, -1000, 1000
   end
+
+  local en_exact = english.exact_count > 0
+  local en_has_any = #english.candidates > 0
+  local en_common = en_exact and
+    english.best_exact_quality ~= nil and
+    english.best_exact_quality > env.english_common_quality
+  local jp_has_word = #japanese >= 2 and japanese[1].text ~= hiragana
+  -- Ordinary Japanese romaji uses r rather than l; l+vowel only produces
+  -- manual small kana (ぁぃぅぇぉ), whereas English uses it constantly
+  -- (like, live, love, delete, linux).
+  local jp_uses_l_small_kana = input:find("l[aiueo]") ~= nil
+  -- Mozc Viterbi cost cleanly separates real Japanese words (~3500-6500)
+  -- from accidental English-as-romaji splits like have/time/remote/remove (>=8400).
+  local jp_natural = japanese_complete and
+    japanese_cost ~= nil and
+    japanese_cost <= env.japanese_natural_cost and
+    not jp_uses_l_small_kana
 
   local tiger_score = #tiger > 0 and 4 or -4
   local japanese_score = #japanese > 1 and 3 or -3
+  local english_score = -10
+  if en_exact then
+    english_score = en_common and 4 or 1
+  elseif en_has_any then
+    english_score = -2
+  end
+
   local length = #input
 
   if length == 1 then
     tiger_score = tiger_score + 9
     japanese_score = japanese_score - 4
+    english_score = english_score - 10
   elseif length <= 3 then
     -- Tiger short codes are intentional high-frequency abbreviations. When a
-    -- complete Tiger candidate exists, it must precede Japanese conversion;
-    -- users can still force the current segment to Japanese with Ctrl+Shift+J.
+    -- complete Tiger candidate exists, it must precede Japanese and English;
+    -- users can still force the current segment with Ctrl+Shift+J / Ctrl+Shift+E.
     tiger_score = tiger_score + 10
     japanese_score = japanese_score - 2
+    if not en_exact then
+      english_score = english_score - 4
+    end
   elseif length == 4 then
     -- A complete four-code Tiger character must not be buried by candidates
     -- generated only from an incomplete romaji prefix (for example ennw → 框,
@@ -215,19 +337,46 @@ local function score(input, tiger, japanese, hiragana, japanese_complete, mode, 
       japanese_score = japanese_score - 4
     else
       tiger_score = tiger_score + 1
-      if #japanese >= 2 and japanese[1].text ~= hiragana then
-        japanese_score = japanese_score + 3
+      if jp_natural then
+        japanese_score = japanese_score + 4
+      end
+    end
+
+    if en_exact then
+      if #tiger == 0 then
+        if not jp_natural then
+          english_score = english_score + 8
+        else
+          english_score = english_score + 4
+        end
+      else
+        english_score = english_score + 2
       end
     end
   else
     tiger_score = tiger_score - 8
-    japanese_score = japanese_score + 7
+    if japanese_complete then
+      japanese_score = japanese_score + (jp_natural and 7 or 2)
+    elseif not jp_uses_l_small_kana then
+      japanese_score = japanese_score + 1
+    end
+
+    if en_exact then
+      english_score = english_score + 10
+      if not jp_natural then
+        english_score = english_score + 4
+      end
+    elseif en_has_any then
+      english_score = english_score + 6
+    end
   end
 
-  if hiragana and not hiragana:match("[a-z]") then
+  if hiragana and not hiragana:match("[a-z]") and
+      (japanese_complete or not en_exact) and not jp_uses_l_small_kana then
     japanese_score = japanese_score + 3
   end
-  if #japanese >= 2 and japanese[1].text ~= hiragana then
+  if jp_has_word and (japanese_complete or not en_exact) and
+      not jp_uses_l_small_kana then
     japanese_score = japanese_score + 3
   end
 
@@ -236,39 +385,68 @@ local function score(input, tiger, japanese, hiragana, japanese_complete, mode, 
     tiger_score = tiger_score + env.language_stickiness
   elseif previous == "japanese" then
     japanese_score = japanese_score + env.language_stickiness
+  elseif previous == "english" then
+    english_score = english_score + env.language_stickiness
   end
 
-  return tiger_score, japanese_score
+  if not tiger_enabled then
+    tiger_score = -10000
+  end
+  if not japanese_enabled then
+    japanese_score = -10000
+  end
+  if not english_enabled then
+    english_score = -10000
+  end
+
+  return tiger_score, japanese_score, english_score
 end
 
 local function analyze(input, segment, env)
-  local tiger = tiger_candidates(input, segment, env)
-  local parsed = romaji.parse_detailed(input, true)
+  local context = env.engine.context
+  local tiger_enabled, japanese_enabled, english_enabled = enabled_languages(context)
+  local mode = context:get_property("tiger_kagiroi_force")
+  local tiger = tiger_enabled and tiger_candidates(input, segment, env) or {}
+  local parsed = japanese_enabled and romaji.parse_detailed(input, true) or nil
   local hiragana = parsed and parsed.hiragana or nil
-  local japanese = japanese_candidates(input, parsed, segment, env)
-  local mode = env.engine.context:get_property("tiger_kagiroi_force")
-  local tiger_score, japanese_score = score(
-    input, tiger, japanese, hiragana, parsed and parsed.complete, mode, env)
-  return tiger, japanese, hiragana, tiger_score, japanese_score
+  local japanese, japanese_cost = {}, nil
+  if japanese_enabled then
+    japanese, japanese_cost = japanese_candidates(input, parsed, segment, env)
+  end
+  local english_only = english_enabled and not tiger_enabled and not japanese_enabled
+  local english = english_enabled and
+    english_candidates(input, segment, env, mode, english_only) or
+    empty_english()
+  local tiger_score, japanese_score, english_score = score(
+    input, tiger, japanese, english, hiragana, parsed and parsed.complete,
+    japanese_cost, mode, tiger_enabled, japanese_enabled, english_enabled, env)
+  return tiger, japanese, english, hiragana, tiger_score, japanese_score, english_score
 end
 
 local function should_commit_tiger(input, next_character, context, env)
-  if #input ~= 4 or context:get_property("tiger_kagiroi_force") == "japanese" then
+  local tiger_enabled, japanese_enabled, english_enabled = enabled_languages(context)
+  local force = context:get_property("tiger_kagiroi_force")
+  if not tiger_enabled or #input ~= 4 or
+      force == "japanese" or force == "english" then
     return false
   end
   local segment = Segment(0, #input)
   segment.tags = Set({ "abc", "tiger_kagiroi" })
-  local tiger, japanese, _, tiger_score, japanese_score = analyze(input, segment, env)
+  local tiger, japanese, _, _, tiger_score, japanese_score, english_score =
+    analyze(input, segment, env)
   if #tiger == 0 then
     return false
   end
-  local margin = tiger_score - japanese_score
-  local japanese_word = #japanese > 1 and
+  local other_score = math.max(japanese_score, english_score)
+  local margin = tiger_score - other_score
+  local japanese_word = japanese_enabled and #japanese > 1 and
     not japanese[1].type:match("^tiger_kagiroi_kana") and
     not japanese[1].type:match("^tiger_kagiroi_katakana")
-  local may_continue_japanese = romaji.is_prefix(input .. next_character)
+  local extended = input .. next_character
+  local may_continue_japanese = japanese_enabled and romaji.is_prefix(extended)
+  local may_continue_english = english_enabled and has_english_continuation(extended, env)
   return margin >= env.auto_commit_margin and not japanese_word and
-    not may_continue_japanese
+    not may_continue_japanese and not may_continue_english
 end
 
 function M.processor_init(env)
@@ -280,6 +458,8 @@ function M.processor_init(env)
           candidate.type:match("^tiger_kagiroi_kana") or
           candidate.type:match("^tiger_kagiroi_katakana") then
         context:set_property("tiger_kagiroi_previous", "japanese")
+      elseif candidate.type:match("^tiger_kagiroi_english") then
+        context:set_property("tiger_kagiroi_previous", "english")
       elseif candidate.type:match("^tiger_kagiroi_tiger") then
         context:set_property("tiger_kagiroi_previous", "tiger")
       end
@@ -288,9 +468,18 @@ function M.processor_init(env)
       context:set_property("tiger_kagiroi_force", "")
     end
   end)
+  env.update_connection = env.engine.context.update_notifier:connect(function(context)
+    if not context:is_composing() and
+        context:get_property("tiger_kagiroi_force") ~= "" then
+      context:set_property("tiger_kagiroi_force", "")
+    end
+  end)
 end
 
 function M.processor_fini(env)
+  if env.update_connection then
+    env.update_connection:disconnect()
+  end
   if env.commit_connection then
     env.commit_connection:disconnect()
   end
@@ -309,10 +498,19 @@ function M.processor(key_event, env)
   elseif representation:match("Control%+Shift%+[tT]") or
       representation:match("Control%+[tT]") and key_event:shift() then
     mode = "tiger"
+  elseif representation:match("Control%+Shift%+[eE]") or
+      representation:match("Control%+[eE]") and key_event:shift() then
+    mode = "english"
   end
   local context = env.engine.context
   if mode then
     if not context:is_composing() then
+      return kNoop
+    end
+    local tiger_enabled, japanese_enabled, english_enabled = enabled_languages(context)
+    if (mode == "tiger" and not tiger_enabled) or
+        (mode == "japanese" and not japanese_enabled) or
+        (mode == "english" and not english_enabled) then
       return kNoop
     end
     context:set_property("tiger_kagiroi_force", mode)
@@ -344,6 +542,9 @@ end
 function M.translator_init(env)
   local config = env.engine.schema.config
   env.tiger_candidate_count = config:get_int("tiger_kagiroi/tiger_candidate_count") or 4
+  env.english_candidate_count = config:get_int("tiger_kagiroi/english_candidate_count") or 4
+  env.english_common_quality = config:get_double("tiger_kagiroi/english_common_quality") or 0.001
+  env.japanese_natural_cost = config:get_int("tiger_kagiroi/japanese_natural_cost") or 7500
   env.sentence_size = config:get_int("kagiroi/translator/sentence/size") or 2
   env.language_stickiness = config:get_int("tiger_kagiroi/language_stickiness") or 1
   env.auto_commit_margin = config:get_int("tiger_kagiroi/auto_commit_margin") or 8
@@ -351,6 +552,8 @@ function M.translator_init(env)
 
   env.tiger_translator = Component.Translator(
     env.engine, Schema(env.tiger_schema), "translator", "table_translator")
+  env.english_translator = Component.Translator(
+    env.engine, env.engine.schema, "easy_english", "table_translator")
   env.kanji_translator = Component.Translator(
     env.engine, Schema("kagiroi_kanji"), "translator", "script_translator")
   env.hira2kata = Opencc("kagiroi_h2k.json")
@@ -367,21 +570,22 @@ function M.translator_fini(env)
   env.hira2kata_halfwidth = nil
   env.hira2kata = nil
   env.kanji_translator = nil
+  env.english_translator = nil
   env.tiger_translator = nil
   collectgarbage()
 end
 
 function M.translator(input, segment, env)
-  if segment:has_tag("easy_english") or
+  if segment:has_tag("reverse_lookup") or segment:has_tag("tiger_kagiroi_menu") or
       input == "" or not input:match("^[a-z]+$") then
     return
   end
 
-  local tiger, japanese, hiragana, tiger_score, japanese_score =
+  local tiger, japanese, english, _, tiger_score, japanese_score, english_score =
     analyze(input, segment, env)
-  -- Keep incomplete romaji in the composition instead of letting speller
-  -- clear it when neither dictionary has a complete candidate yet.
-  if #tiger == 0 and #japanese == 0 then
+  -- Keep incomplete input in the composition instead of letting speller
+  -- clear it when no dictionary has a candidate yet.
+  if #tiger == 0 and #japanese == 0 and #english.candidates == 0 then
     yield(Candidate("tiger_kagiroi_pending", segment.start, segment._end,
       input, "〔待〕"))
     return
@@ -399,12 +603,26 @@ function M.translator(input, segment, env)
     end
   end
 
-  if japanese_score > tiger_score then
-    yield_japanese()
-    yield_tiger()
-  else
-    yield_tiger()
-    yield_japanese()
+  local function yield_english()
+    for _, candidate in ipairs(english.candidates) do
+      yield(tagged(candidate, "tiger_kagiroi_english", ""))
+    end
+  end
+
+  local groups = {
+    { score = tiger_score, order = 1, emit = yield_tiger },
+    { score = japanese_score, order = 2, emit = yield_japanese },
+    { score = english_score, order = 3, emit = yield_english },
+  }
+  table.sort(groups, function(a, b)
+    if a.score ~= b.score then
+      return a.score > b.score
+    end
+    return a.order < b.order
+  end)
+
+  for _, group in ipairs(groups) do
+    group.emit()
   end
 end
 

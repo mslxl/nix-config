@@ -2,14 +2,26 @@ patch:
   schema_list:
     - schema: tiger_kagiroi
     - schema: tigress_kagiroi
-    - schema: esperanto
   switcher:
-    fold_options: true
-    abbreviate_options: true
+    fold_options: false
+    abbreviate_options: false
     option_list_separator: '／'
+    save_options:
+      - full_shape
+      - ascii_punct
+      - simplification
+      - enable_tiger
+      - enable_japanese
+      - enable_english
+      - hiragana
+      - katakana
+      - hw_katakana
+      - chaifen
+      - pinyin
+      - emoji_cn
+      - charset_comment_filter
+      - udpf_switch
     hotkeys:
-      - Control+grave
-      - Control+Shift+grave
       - F4
   ascii_composer/good_old_caps_lock: true
   ascii_composer/switch_key:
@@ -27,4 +39,3 @@ patch:
   #   - { when: always, accept: "Control+Shift+q", select: ascii_mode}
   #   - { when: always, accept: "Control+Shift+w", select: tiger}
   #   - { when: always, accept: "Control+Shift+e", select: kagiroi}
-  #   - { when: always, accept: "Control+Shift+r", select: esperanto}

@@ -513,7 +513,7 @@ end
 local function charset_comment_filter(input,env)
   local b = env.engine.context:get_option("charset_comment_filter")--开关状态
   for cand in input:iter() do
-    if b then
+    if b and cand.type ~= "tiger_kagiroi_menu" then
      for s, r in pairs(charset) do
        if (exists(is_charset(s), cand.text)) then
          cand:get_genuine().comment = cand.comment .. " " .. s

@@ -1,15 +1,19 @@
 schema:
   schema_id: tigress_kagiroi
   name: "虎词・カギロイ"
-  version: 0.3.0
+  version: 0.4.0
   author:
     - tlipoca
   description: |
-    虎码官方词库与 Kagiroi 日语启发式混输。
+    虎码官方词库与 Kagiroi 日语、EasyEnglish 英语启发式混输。
+    敲 ` 键进入双拼反查；
+    Control+` 打开分组二级设置菜单（F4 保留原生 Switcher）；
     Control+Shift+T 强制当前输入段按虎码解释；
-    Control+Shift+J 强制当前输入段按日语解释。
+    Control+Shift+J 强制当前输入段按日语解释；
+    Control+Shift+E 强制当前输入段按英语解释。
   dependencies:
     - tigress
+    - PY_c
     - easy_english
     - kagiroi
     - kagiroi_romaji
@@ -19,7 +23,16 @@ schema:
 switches:
   - name: ascii_mode
     reset: 0
-    states: [ 中日, 西文 ]
+    states: [ 中日英, 西文 ]
+  - name: enable_tiger
+    reset: 1
+    states: [ 虎码关, 虎码开 ]
+  - name: enable_japanese
+    reset: 1
+    states: [ 日语关, 日语开 ]
+  - name: enable_english
+    reset: 1
+    states: [ 英语关, 英语开 ]
   - name: pinyin
     reset: 0
     states: [ 拼, pīn ]
@@ -56,6 +69,7 @@ switches:
 
 engine:
   processors:
+    - lua_processor@*tiger_kagiroi/menu*processor
     - ascii_composer
     - recognizer
     - key_binder
@@ -66,16 +80,17 @@ engine:
     - navigator
     - express_editor
   segmentors:
+    - lua_segmentor@*tiger_kagiroi/menu*segmentor
     - ascii_segmentor
     - matcher
-    - affix_segmentor@easy_english
     - lua_segmentor@*tiger_kagiroi/segmentor
     - abc_segmentor
     - punct_segmentor
     - fallback_segmentor
   translators:
+    - lua_translator@*tiger_kagiroi/menu*translator
     - punct_translator
-    - table_translator@easy_english
+    - reverse_lookup_translator
     - lua_translator@*tiger_kagiroi/mixed*translator
   filters:
     - simplifier@simplification
@@ -87,7 +102,7 @@ engine:
     - uniquifier
 
 speller:
-  alphabet: "`zyxwvutsrqponmlkjihgfedcba"
+  alphabet: zyxwvutsrqponmlkjihgfedcba
   initials: zyxwvutsrqponmlkjihgfedcba
   auto_select: false
   auto_clear: manual
@@ -126,7 +141,7 @@ punctuator:
 recognizer:
   import_preset: default
   patterns:
-    easy_english: "^`[A-Za-z]*$"
+    reverse_lookup: "^`[a-z]*'?$"
 
 key_binder:
   import_preset: default
@@ -150,14 +165,26 @@ editor:
   bindings:
     Return: commit_raw_input
 
+translator:
+  dictionary: tigress.extended
+  comment_format:
+    - "xform/~/ /"
+
+reverse_lookup:
+  dictionary: PY_c
+  prefix: "`"
+  tips: "〔拼音〕"
+  preedit_format:
+    - "xform/([nl])v/$1ü/"
+    - "xform/([nl])ue/$1üe/"
+    - "xform/([jqxy])v/$1u/"
+  comment_format:
+    - "xform/^/ /"
+
 easy_english:
   dictionary: easy_english
-  tag: easy_english
-  prefix: "`"
-  tips: 〔En〕
   enable_completion: true
   enable_sentence: false
-  initial_quality: 100
   preedit_format:
     - "xlit|_| |"
   comment_format:
@@ -166,6 +193,7 @@ easy_english:
 simplification:
   opencc_config: st_tu.json
   option_name: simplification
+  tags: [ abc, tiger, tigress, reverse_lookup ]
   tips: all
 
 pinyin:
@@ -180,6 +208,7 @@ pinyin:
 emoji_cn:
   opencc_config: emoji.json
   option_name: emoji_cn
+  tags: [ abc, tiger, tigress, reverse_lookup ]
   tips: all
 
 chaifen:
@@ -195,9 +224,10 @@ chaifen:
 tiger_kagiroi:
   tiger_schema: tigress
   tiger_candidate_count: 4
+  english_candidate_count: 4
   language_stickiness: 1
   # When the fifth letter arrives, commit an unambiguous four-code Tiger
-  # candidate only if its score leads Japanese by at least this margin.
+  # candidate only if its score leads Japanese and English by at least this margin.
   auto_commit_margin: 8
 
 # Kagiroi's Viterbi module reads these settings from the active schema.
