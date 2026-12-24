@@ -181,21 +181,19 @@ in {
     # bundle or has weaker desktop integration on Darwin.
     casks = [
       "anki"
-      "calibre"
       "zotero"
       # "netnewswire"
       "squirrel-app" # input method for Chinese, rime-squirrel
       "obs"
       "synology-drive" # Desktop sync client; MAS only provides the mobile Synology Drive app.
       "google-chrome"
-      "folo"
       "mslxl/tap/natcatty"
 
       # code editor
       # "jetbrains-toolbox"
       # "cursor" # cursor ai editor
 
-      # "tailscale-app" # tailscale macos app (with gui)
+      "tailscale-app" # tailscale macos app (with gui)
       # "netbirdio/tap/netbird-ui" # netbird gui app
       # "thaw" # useless with macos 27
       "stats"

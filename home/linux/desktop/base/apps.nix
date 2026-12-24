@@ -28,7 +28,6 @@
         '';
     }))
     readest
-    calibre
     zotero
   ];
 }
