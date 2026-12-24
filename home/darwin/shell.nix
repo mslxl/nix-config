@@ -34,4 +34,7 @@ in {
     enable = true;
     inherit envExtra initContent;
   };
+  programs.nushell.extraEnv = ''
+    $env.PATH = ($env.PATH | split row (char esep) | append ["/opt/homebrew/bin" "/usr/local/bin"] | uniq)
+  '';
 }

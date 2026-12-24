@@ -56,11 +56,16 @@ in {
   # NOTE: only works in bash/zsh, not nushell
   home.shellAliases = shellAliases;
 
-  # NOTE: nushell will be launched in bash, so it can inherit all the eenvironment variables.
   programs.nushell = {
     enable = true;
     # package = pkgs-unstable.nushell;
     configFile.source = ./config.nu;
+    # Load the system and Home Manager environment when it was not inherited.
+    loadSessionVariables = true;
+    # Keep in sync with the PATH additions for bash/zsh above.
+    extraEnv = ''
+      $env.PATH = ($env.PATH | split row (char esep) | append ["${localBin}" "${goBin}" "${rustBin}" "${npmBin}"] | uniq)
+    '';
     inherit shellAliases;
   };
 }
