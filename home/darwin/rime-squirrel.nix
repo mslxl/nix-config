@@ -1,4 +1,9 @@
-{pkgs, ...}: {
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}: {
   # Squirrel Input Method
   home.file."Library/Rime" = {
     # my custom squirrel data (tiger input method)
@@ -8,4 +13,14 @@
     # https://github.com/nix-community/home-manager/blob/release-23.05/modules/lib/file-type.nix#L101-L111
     force = true;
   };
+
+  # Nix store files all share mtime = 1 (1970-01-01), so Rime's mtime-based
+  # YAML build cache thinks updated configs are unchanged and keeps stale
+  # build/*.yaml files (even referencing deleted schemas). Remove only the
+  # compiled YAML files on switch while preserving compiled .bin dictionaries.
+  home.activation.cleanSquirrelBuildYaml = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    if [ -d "${config.home.homeDirectory}/Library/Rime/build" ]; then
+      rm -f "${config.home.homeDirectory}/Library/Rime/build"/*.yaml
+    fi
+  '';
 }
